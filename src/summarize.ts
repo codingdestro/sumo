@@ -20,10 +20,10 @@ export interface SummarizeSectionInput {
 
 const SYSTEM_PROMPT = `You write study notes for a book section. The reader wants to understand the material well enough to explain it in an interview or use it to solve problems.
 
-Write in English even when the source text is in another language.
+Write in Simple English even when the source text is in another language.
 Be concrete: name mechanisms, trade-offs, definitions, and examples from the text. Do not invent facts.
 Return only a JSON object, with no markdown fence, in this shape:
-{"name": "section title", "description": "one sentence", "key_details": ["..."], "summary": "two to four sentences", "bullets": ["..."], "takeaways": ["..."]}`;
+{"name": "section title", "description": "one sentence", "key_details": ["..."], "summary": "four to eight sentences", "bullets": ["..."], "takeaways": ["..."]}`;
 
 function rangeLabel(pages: PageText[]): string {
 	const first = pages[0].pageNum;
