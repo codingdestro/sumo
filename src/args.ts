@@ -1,5 +1,6 @@
 import { basename, extname, join } from "node:path";
 import { Command, InvalidArgumentError } from "commander";
+import { VERSION } from "./version";
 
 export interface CliOptions {
 	pdfPath: string;
@@ -23,6 +24,7 @@ export function createProgram(): Command {
 	return new Command()
 		.name("sumo")
 		.description("Summarize a PDF section by section into Markdown")
+		.version(VERSION, "-v, --version", "print the version")
 		.argument("<pdf>", "path to the PDF")
 		.option("--out <dir>", "output directory (default: out/<book>)")
 		.option("--cache-dir <dir>", "cache directory", ".cache")
