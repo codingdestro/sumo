@@ -2,54 +2,64 @@ import { basename, extname, join } from "node:path";
 import { Command, InvalidArgumentError } from "commander";
 
 export interface CliOptions {
-  pdfPath: string;
-  outDir: string;
-  cacheDir: string;
-  workers: number;
-  maxChars: number;
+	pdfPath: string;
+	outDir: string;
+	cacheDir: string;
+	workers: number;
+	maxChars: number;
 }
 
 function positiveInteger(value: string): number {
-  const parsed = Number(value);
+	const parsed = Number(value);
 
-  if (!Number.isInteger(parsed) || parsed < 1) {
-    throw new InvalidArgumentError("must be a positive integer");
-  }
+	if (!Number.isInteger(parsed) || parsed < 1) {
+		throw new InvalidArgumentError("must be a positive integer");
+	}
 
-  return parsed;
+	return parsed;
 }
 
 export function createProgram(): Command {
-  return new Command()
-    .name("sumo")
-    .description("Summarize a PDF section by section into Markdown")
-    .argument("<pdf>", "path to the PDF")
-    .option("--out <dir>", "output directory (default: out/<book>)")
-    .option("--cache-dir <dir>", "cache directory", ".cache")
-    .option("--workers <n>", "sections summarized concurrently", positiveInteger, 4)
-    .option("--max-chars <n>", "input characters per request", positiveInteger, 24_000)
-    .exitOverride();
+	return new Command()
+		.name("sumo")
+		.description("Summarize a PDF section by section into Markdown")
+		.argument("<pdf>", "path to the PDF")
+		.option("--out <dir>", "output directory (default: out/<book>)")
+		.option("--cache-dir <dir>", "cache directory", ".cache")
+		.option(
+			"--workers <n>",
+			"sections summarized concurrently",
+			positiveInteger,
+			4,
+		)
+		.option(
+			"--max-chars <n>",
+			"input characters per request",
+			positiveInteger,
+			24_000,
+		)
+		.exitOverride();
 }
 
 export function parseArgs(argv: string[]): CliOptions {
-  const program = createProgram();
-  program.parse(argv, { from: "user" });
+	const program = createProgram();
+	program.parse(argv, { from: "user" });
 
-  const pdfPath = program.args[0] as string;
-  const options = program.opts<{
-    out?: string;
-    cacheDir: string;
-    workers: number;
-    maxChars: number;
-  }>();
+	const pdfPath = program.args[0] as string;
+	const options = program.opts<{
+		out?: string;
+		cacheDir: string;
+		workers: number;
+		maxChars: number;
+	}>();
 
-  const book = basename(pdfPath, extname(pdfPath));
+	const book = basename(pdfPath, extname(pdfPath));
 
-  return {
-    pdfPath,
-    outDir: options.out ?? join("out", book),
-    cacheDir: options.cacheDir,
-    workers: options.workers,
-    maxChars: options.maxChars,
-  };
+	return {
+		pdfPath,
+		outDir: options.out ?? join("out", book),
+		cacheDir: options.cacheDir,
+		workers: options.workers,
+		maxChars: options.maxChars,
+	};
 }

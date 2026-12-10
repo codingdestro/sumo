@@ -5,14 +5,19 @@ import { type CliOptions, parseArgs } from "./args";
 import { loadConfig } from "./config";
 import { createChat } from "./llm";
 import { summarizePdf } from "./pipeline";
-import { formatRunHeader, formatRunReport, formatSectionLine, type StatusStyles } from "./progress";
+import {
+	formatRunHeader,
+	formatRunReport,
+	formatSectionLine,
+	type StatusStyles,
+} from "./progress";
 import { createSpinner } from "./spinner";
 
 const styles: StatusStyles = {
-  summarized: pc.green,
-  cached: pc.cyan,
-  skipped: pc.dim,
-  failed: pc.red,
+	summarized: pc.green,
+	cached: pc.cyan,
+	skipped: pc.dim,
+	failed: pc.red,
 };
 
 const log = (line: string) => process.stderr.write(`${line}\n`);
@@ -20,23 +25,23 @@ const log = (line: string) => process.stderr.write(`${line}\n`);
 let options: CliOptions;
 
 try {
-  options = parseArgs(Bun.argv.slice(2));
+	options = parseArgs(Bun.argv.slice(2));
 } catch (error) {
-  if (error instanceof CommanderError) {
-    process.exit(error.exitCode === 0 ? 0 : 2);
-  }
-  throw error;
+	if (error instanceof CommanderError) {
+		process.exit(error.exitCode === 0 ? 0 : 2);
+	}
+	throw error;
 }
 
 const controller = new AbortController();
 let interruptedBy: "SIGINT" | "SIGTERM" | null = null;
 
 function onSignal(signal: "SIGINT" | "SIGTERM"): void {
-  if (interruptedBy) process.exit(signal === "SIGTERM" ? 143 : 130);
+	if (interruptedBy) process.exit(signal === "SIGTERM" ? 143 : 130);
 
-  interruptedBy = signal;
-  log(`${signal} received; aborting in-flight requests…`);
-  controller.abort();
+	interruptedBy = signal;
+	log(`${signal} received; aborting in-flight requests…`);
+	controller.abort();
 }
 
 process.on("SIGINT", () => onSignal("SIGINT"));
@@ -47,48 +52,48 @@ let finished = 0;
 let total = 0;
 
 try {
-  const config = loadConfig();
-  const bytes = new Uint8Array(await Bun.file(options.pdfPath).arrayBuffer());
+	const config = loadConfig();
+	const bytes = new Uint8Array(await Bun.file(options.pdfPath).arrayBuffer());
 
-  const result = await summarizePdf({
-    bytes,
-    source: basename(options.pdfPath),
-    outDir: options.outDir,
-    cacheDir: options.cacheDir,
-    model: config.model,
-    chat: createChat(config, fetch, controller.signal),
-    workers: options.workers,
-    maxChars: options.maxChars,
-    signal: controller.signal,
-    onStart: (info) => {
-      log(formatRunHeader(info));
-      spinner.start("summarizing…");
-    },
-    onProgress: (event) => {
-      if (event.total > 0) total = event.total;
-      if (event.status !== "skipped") finished++;
+	const result = await summarizePdf({
+		bytes,
+		source: basename(options.pdfPath),
+		outDir: options.outDir,
+		cacheDir: options.cacheDir,
+		model: config.model,
+		chat: createChat(config, fetch, controller.signal),
+		workers: options.workers,
+		maxChars: options.maxChars,
+		signal: controller.signal,
+		onStart: (info) => {
+			log(formatRunHeader(info));
+			spinner.start("summarizing…");
+		},
+		onProgress: (event) => {
+			if (event.total > 0) total = event.total;
+			if (event.status !== "skipped") finished++;
 
-      spinner.clear();
-      log(formatSectionLine(event, styles));
-      spinner.update(`summarizing · ${finished}/${total} done`);
-    },
-  });
+			spinner.clear();
+			log(formatSectionLine(event, styles));
+			spinner.update(`summarizing · ${finished}/${total} done`);
+		},
+	});
 
-  spinner.stop();
-  log(formatRunReport(result.stats, result.failures));
+	spinner.stop();
+	log(formatRunReport(result.stats, result.failures));
 
-  if (result.aborted) {
-    log(`aborted after ${result.sections} sections; completed work is cached`);
-    process.exit(interruptedBy === "SIGTERM" ? 143 : 130);
-  }
+	if (result.aborted) {
+		log(`aborted after ${result.sections} sections; completed work is cached`);
+		process.exit(interruptedBy === "SIGTERM" ? 143 : 130);
+	}
 
-  console.log(
-    `wrote ${result.files.length} files (${result.sections} sections) to ${options.outDir}`,
-  );
+	console.log(
+		`wrote ${result.files.length} files (${result.sections} sections) to ${options.outDir}`,
+	);
 
-  if (result.failures.length > 0) process.exitCode = 1;
+	if (result.failures.length > 0) process.exitCode = 1;
 } catch (error) {
-  spinner.stop();
-  console.error(error instanceof Error ? error.message : error);
-  process.exit(1);
+	spinner.stop();
+	console.error(error instanceof Error ? error.message : error);
+	process.exit(1);
 }

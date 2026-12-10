@@ -141,15 +141,6 @@ If you installed Bun only for this project, remove it too:
 rm -rf ~/.bun
 ```
 
-## Publish (maintainers)
-
-```bash
-npm login
-npm publish
-```
-
-`npm publish` runs the build first, so `dist/main.js` in the package is always fresh. Bump `version` in `package.json` before each release.
-
 ## License
 
 MIT — see [LICENSE](LICENSE).
