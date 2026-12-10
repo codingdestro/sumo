@@ -3,10 +3,10 @@ export async function mapWithConcurrency<T, R>(
   limit: number,
   worker: (item: T, index: number) => Promise<R>,
   signal?: AbortSignal,
-): Promise<R[]> {
+): Promise<Array<R | undefined>> {
   if (limit < 1) throw new Error("Concurrency limit must be at least 1");
 
-  const results = new Array<R>(items.length);
+  const results = new Array<R | undefined>(items.length);
   let next = 0;
 
   const run = async () => {

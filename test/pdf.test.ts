@@ -37,14 +37,14 @@ describe("parsePdf", () => {
   test("preserves the nested bookmark outline", async () => {
     const doc = await parsePdf(bytes);
 
-    expect(
-      doc.outline.map(({ title, level, pageIndex }) => ({ title, level, pageIndex })),
-    ).toEqual([
-      { title: "Front Matter", level: 1, pageIndex: 0 },
-      { title: "Chapter One", level: 1, pageIndex: 1 },
-      { title: "Section A", level: 2, pageIndex: 2 },
-      { title: "Section B", level: 2, pageIndex: 3 },
-      { title: "Bibliography", level: 1, pageIndex: 4 },
-    ]);
+    expect(doc.outline.map(({ title, level, pageIndex }) => ({ title, level, pageIndex }))).toEqual(
+      [
+        { title: "Front Matter", level: 1, pageIndex: 0 },
+        { title: "Chapter One", level: 1, pageIndex: 1 },
+        { title: "Section A", level: 2, pageIndex: 2 },
+        { title: "Section B", level: 2, pageIndex: 3 },
+        { title: "Bibliography", level: 1, pageIndex: 4 },
+      ],
+    );
   });
 });

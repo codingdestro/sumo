@@ -1,11 +1,11 @@
-import { CommanderError } from "commander";
 import { basename } from "node:path";
+import { CommanderError } from "commander";
 import pc from "picocolors";
-import { parseArgs, type CliOptions } from "./args";
+import { type CliOptions, parseArgs } from "./args";
 import { loadConfig } from "./config";
 import { createChat } from "./llm";
 import { summarizePdf } from "./pipeline";
-import { formatRunReport, formatSectionLine, type StatusStyles } from "./progress";
+import { formatRunHeader, formatRunReport, formatSectionLine, type StatusStyles } from "./progress";
 import { createSpinner } from "./spinner";
 
 const styles: StatusStyles = {
@@ -50,8 +50,6 @@ try {
   const config = loadConfig();
   const bytes = new Uint8Array(await Bun.file(options.pdfPath).arrayBuffer());
 
-  spinner.start("summarizing…");
-
   const result = await summarizePdf({
     bytes,
     source: basename(options.pdfPath),
@@ -62,6 +60,10 @@ try {
     workers: options.workers,
     maxChars: options.maxChars,
     signal: controller.signal,
+    onStart: (info) => {
+      log(formatRunHeader(info));
+      spinner.start("summarizing…");
+    },
     onProgress: (event) => {
       if (event.total > 0) total = event.total;
       if (event.status !== "skipped") finished++;

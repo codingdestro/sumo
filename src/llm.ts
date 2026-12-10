@@ -18,6 +18,20 @@ export interface ChatReply {
 
 export type Chat = (messages: ChatMessage[]) => Promise<ChatReply>;
 
+export class LlmRequestError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = "LlmRequestError";
+  }
+
+  get retryable(): boolean {
+    return this.status === 429 || this.status >= 500;
+  }
+}
+
 interface UsagePayload {
   prompt_tokens?: number;
   completion_tokens?: number;
@@ -60,7 +74,10 @@ export function createChat(
 
     if (!response.ok) {
       const detail = await response.text().catch(() => "");
-      throw new Error(`LLM request failed: ${response.status} ${detail.slice(0, 200)}`);
+      throw new LlmRequestError(
+        response.status,
+        `LLM request failed: ${response.status} ${detail.slice(0, 200)}`,
+      );
     }
 
     const data = (await response.json()) as ChatCompletionResponse;

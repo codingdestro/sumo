@@ -1,6 +1,6 @@
-import type { Chat } from "./llm";
+import { type Chat, LlmRequestError } from "./llm";
 import type { SectionNode } from "./outline";
-import { DEFAULT_MAX_CHARS, splitByBudget, type PageText } from "./section";
+import { DEFAULT_MAX_CHARS, type PageText, splitByBudget } from "./section";
 
 export interface SectionSummary {
   name: string;
@@ -36,12 +36,15 @@ async function withRetry<T>(operation: () => Promise<T>, signal?: AbortSignal): 
     return await operation();
   } catch (error) {
     if (signal?.aborted) throw error;
+    if (error instanceof LlmRequestError && !error.retryable) throw error;
     return await operation();
   }
 }
 
 function stringArray(value: unknown): string[] {
-  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
 }
 
 function parseSummary(raw: string): SectionSummary {

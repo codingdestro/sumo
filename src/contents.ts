@@ -11,7 +11,9 @@ export function renderContents(tree: SectionNode[]): string {
   const walk = (nodes: SectionNode[], depth: number) => {
     for (const node of nodes) {
       if (depth === 0 && isSkippedTitle(node.title)) continue;
-      lines.push(`${"  ".repeat(depth)}- ${node.title} — ${pageLabel(node.startPage, node.endPage)}`);
+      lines.push(
+        `${"  ".repeat(depth)}- ${node.title} — ${pageLabel(node.startPage, node.endPage)}`,
+      );
       walk(node.children, depth + 1);
     }
   };

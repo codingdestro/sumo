@@ -1,5 +1,5 @@
-import { Command, InvalidArgumentError } from "commander";
 import { basename, extname, join } from "node:path";
+import { Command, InvalidArgumentError } from "commander";
 
 export interface CliOptions {
   pdfPath: string;
@@ -21,7 +21,7 @@ function positiveInteger(value: string): number {
 
 export function createProgram(): Command {
   return new Command()
-    .name("summarize")
+    .name("sumo")
     .description("Summarize a PDF section by section into Markdown")
     .argument("<pdf>", "path to the PDF")
     .option("--out <dir>", "output directory (default: out/<book>)")

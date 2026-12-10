@@ -1,10 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { hashBytes } from "../src/cache";
 import type { Chat } from "../src/llm";
 import { summarizePdf } from "../src/pipeline";
-import type { SectionEvent } from "../src/progress";
+import type { RunInfo, SectionEvent } from "../src/progress";
 import { makePdf } from "./helpers/pdf-fixture";
 
 const book = makePdf({
@@ -76,10 +77,9 @@ describe("summarizePdf", () => {
       unknownUsageCalls: 3,
     });
     expect(events).toHaveLength(5);
-    expect(events.filter((event) => event.status === "skipped").map((event) => event.path)).toEqual([
-      ["Front Matter"],
-      ["Bibliography"],
-    ]);
+    expect(events.filter((event) => event.status === "skipped").map((event) => event.path)).toEqual(
+      [["Front Matter"], ["Bibliography"]],
+    );
     expect(events.every((event) => event.total === 3)).toBe(true);
     expect(
       events.find((event) => event.status === "summarized" && event.path.length === 1),
@@ -259,5 +259,105 @@ describe("summarizePdf", () => {
     expect(rerun.aborted).toBe(false);
     expect(rerun.stats.sections.cached).toBe(1);
     expect(rerun.stats.sections.summarized).toBe(2);
+  });
+
+  test("reports the cache count actually found at start", async () => {
+    const { outDir, cacheDir } = await dirs();
+    const chat: Chat = async () => ({ content: response });
+    const infos: RunInfo[] = [];
+    const options = {
+      bytes: book,
+      source: "book.pdf",
+      outDir,
+      cacheDir,
+      model: "cheap",
+      chat,
+      workers: 2,
+      maxChars: 5000,
+      onStart: (info: RunInfo) => infos.push(info),
+    };
+
+    await summarizePdf(options);
+    await summarizePdf(options);
+
+    expect(infos[0]).toEqual({
+      source: "book.pdf",
+      model: "cheap",
+      workers: 2,
+      maxChars: 5000,
+      outDir,
+      cacheDir,
+      sections: 3,
+      cached: 0,
+    });
+    expect(infos[1]).toMatchObject({ sections: 3, cached: 3 });
+  });
+
+  test("re-summarizes when the model changes", async () => {
+    const { outDir, cacheDir } = await dirs();
+    let calls = 0;
+    const chat: Chat = async () => {
+      calls++;
+      return { content: response };
+    };
+
+    await summarizePdf({
+      bytes: book,
+      source: "book.pdf",
+      outDir,
+      cacheDir,
+      model: "model-a",
+      chat,
+      workers: 1,
+    });
+    expect(calls).toBe(3);
+
+    const rerun = await summarizePdf({
+      bytes: book,
+      source: "book.pdf",
+      outDir,
+      cacheDir,
+      model: "model-b",
+      chat,
+      workers: 1,
+    });
+
+    expect(calls).toBe(6);
+    expect(rerun.stats.sections.cached).toBe(0);
+    expect(rerun.stats.sections.summarized).toBe(3);
+  });
+
+  test("re-summarizes a corrupt cache entry instead of crashing", async () => {
+    const { outDir, cacheDir } = await dirs();
+    const chat: Chat = async () => ({ content: response });
+
+    await summarizePdf({
+      bytes: book,
+      source: "book.pdf",
+      outDir,
+      cacheDir,
+      model: "cheap",
+      chat,
+      workers: 1,
+    });
+
+    const cacheRoot = join(cacheDir, hashBytes(book));
+    const entries = await readdir(cacheRoot);
+    expect(entries).toHaveLength(3);
+    await Bun.write(join(cacheRoot, entries[0]), JSON.stringify({ name: "Broken", summary: "x" }));
+
+    const rerun = await summarizePdf({
+      bytes: book,
+      source: "book.pdf",
+      outDir,
+      cacheDir,
+      model: "cheap",
+      chat,
+      workers: 1,
+    });
+
+    expect(rerun.stats.sections.cached).toBe(2);
+    expect(rerun.stats.sections.summarized).toBe(1);
+    expect(rerun.files).toHaveLength(2);
   });
 });

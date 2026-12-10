@@ -1,4 +1,4 @@
-# Note Summarizer
+# sumo
 
 Turn a long PDF into short chapter notes in Markdown.
 
@@ -32,7 +32,7 @@ Give it a book or paper. It finds the chapters, sends each part to an AI model, 
 curl -fsSL https://bun.sh/install | bash
 
 # 2. Go to the project folder and install dependencies
-cd note-summarizer
+cd sumo
 bun install
 ```
 
@@ -42,17 +42,17 @@ bun install
 bun run build
 ```
 
-This creates `dist/summarize.js` — one minified file. Run it with Bun:
+This creates `dist/main.js` — one minified file. Run it with Bun:
 
 ```bash
-bun dist/summarize.js book.pdf
+bun dist/main.js book.pdf
 ```
 
 ### Install as a global command
 
 ```bash
-npm install -g note-summarizer
-summarize book.pdf
+npm install -g @codingdestro/sumo
+sumo book.pdf
 ```
 
 Bun is still needed at runtime.
@@ -73,13 +73,13 @@ Use the base URL and model name from your provider. For a local server, the base
 
 ```bash
 # Global command
-summarize path/to/book.pdf
+sumo path/to/book.pdf
 
 # From source
 bun run src/cli.ts path/to/book.pdf
 
 # Built single file
-bun dist/summarize.js path/to/book.pdf
+bun dist/main.js path/to/book.pdf
 ```
 
 Options:
@@ -94,7 +94,7 @@ Options:
 Example:
 
 ```bash
-summarize Bonus_Pdf.pdf --out notes --workers 2
+sumo Bonus_Pdf.pdf --out notes --workers 2
 ```
 
 Output:
@@ -129,10 +129,10 @@ Exit codes: `130` for SIGINT, `143` for SIGTERM, `1` for a failed run, `2` for a
 
 ```bash
 # If you installed the global command
-npm uninstall -g note-summarizer
+npm uninstall -g @codingdestro/sumo
 
 # Remove the project folder, dependencies, and output
-rm -rf note-summarizer
+rm -rf sumo
 ```
 
 If you installed Bun only for this project, remove it too:
@@ -148,7 +148,7 @@ npm login
 npm publish
 ```
 
-`npm publish` runs the build first, so `dist/summarize.js` in the package is always fresh. Bump `version` in `package.json` before each release.
+`npm publish` runs the build first, so `dist/main.js` in the package is always fresh. Bump `version` in `package.json` before each release.
 
 ## License
 

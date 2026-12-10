@@ -24,11 +24,7 @@ describe("buildSectionTree", () => {
   test("nests bookmarks and assigns page ranges", async () => {
     const tree = buildSectionTree(await parsePdf(nested));
 
-    expect(tree.map((node) => node.title)).toEqual([
-      "Front Matter",
-      "Chapter One",
-      "Bibliography",
-    ]);
+    expect(tree.map((node) => node.title)).toEqual(["Front Matter", "Chapter One", "Bibliography"]);
 
     const [frontMatter, chapter, bibliography] = tree;
     expect(frontMatter).toMatchObject({ level: 1, startPage: 1, endPage: 1, bodyPages: [1] });

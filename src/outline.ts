@@ -79,14 +79,9 @@ export function buildSectionTree(doc: ParsedDocument): SectionNode[] {
   }
 
   nodesInOrder.forEach((node, index) => {
-    const next = flat
-      .slice(index + 1)
-      .find((candidate) => candidate.level <= flat[index].level);
+    const next = flat.slice(index + 1).find((candidate) => candidate.level <= flat[index].level);
 
-    node.endPage = Math.max(
-      node.startPage,
-      next ? next.page - 1 : doc.totalPages,
-    );
+    node.endPage = Math.max(node.startPage, next ? next.page - 1 : doc.totalPages);
   });
 
   const markBodyPages = (node: SectionNode) => {
@@ -95,9 +90,7 @@ export function buildSectionTree(doc: ParsedDocument): SectionNode[] {
       for (const page of pageRange(child.startPage, child.endPage)) covered.add(page);
       markBodyPages(child);
     }
-    node.bodyPages = pageRange(node.startPage, node.endPage).filter(
-      (page) => !covered.has(page),
-    );
+    node.bodyPages = pageRange(node.startPage, node.endPage).filter((page) => !covered.has(page));
   };
 
   for (const root of roots) markBodyPages(root);

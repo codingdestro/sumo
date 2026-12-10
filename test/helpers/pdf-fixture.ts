@@ -27,7 +27,8 @@ export function makePdf({ pages, outline }: FixturePdfOptions): Buffer {
   const pageObjNum = (pageIndex: number) => firstPageObj + pageIndex;
 
   objects[1] = `<< /Type /Catalog /Pages ${pagesObj} 0 R /Outlines ${outlinesObj} 0 R /PageMode /UseOutlines >>`;
-  objects[pagesObj] = `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObjNum(i)} 0 R`).join(" ")}] /Count ${pageCount} >>`;
+  objects[pagesObj] =
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${pageObjNum(i)} 0 R`).join(" ")}] /Count ${pageCount} >>`;
   objects[fontObj] = `<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>`;
 
   pages.forEach((page, i) => {
@@ -35,7 +36,8 @@ export function makePdf({ pages, outline }: FixturePdfOptions): Buffer {
       `BT /F1 20 Tf 72 720 Td (${escapePdfText(page.heading)}) Tj ET`,
       `BT /F1 12 Tf 72 690 Td (${escapePdfText(page.body)}) Tj ET`,
     ].join("\n");
-    objects[contentStart + i] = `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`;
+    objects[contentStart + i] =
+      `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`;
     objects[pageObjNum(i)] =
       `<< /Type /Page /Parent ${pagesObj} 0 R /MediaBox [0 0 612 792] ` +
       `/Resources << /Font << /F1 ${fontObj} 0 R >> >> /Contents ${contentStart + i} 0 R >>`;

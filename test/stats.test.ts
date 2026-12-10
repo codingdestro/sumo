@@ -34,4 +34,17 @@ describe("trackUsage", () => {
     expect(tracked.usage).toEqual({ calls: 1, tokens: null });
     expect(stats.unknownUsageCalls).toBe(1);
   });
+
+  test("marks tokens unknown when the request fails", async () => {
+    const stats = createRunStats();
+    const tracked = trackUsage(async () => {
+      throw new Error("boom");
+    }, stats);
+
+    await expect(tracked.chat(messages)).rejects.toThrow("boom");
+
+    expect(stats.calls).toBe(1);
+    expect(tracked.usage).toEqual({ calls: 1, tokens: null });
+    expect(stats.unknownUsageCalls).toBe(1);
+  });
 });

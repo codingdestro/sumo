@@ -1,4 +1,4 @@
-import type { Chat } from "./llm";
+import type { Chat, ChatReply } from "./llm";
 
 export interface SectionCounts {
   summarized: number;
@@ -39,7 +39,15 @@ export function trackUsage(chat: Chat, stats: RunStats): { chat: Chat; usage: Se
     stats.calls++;
     usage.calls++;
 
-    const reply = await chat(messages);
+    let reply: ChatReply;
+
+    try {
+      reply = await chat(messages);
+    } catch (error) {
+      stats.unknownUsageCalls++;
+      usage.tokens = null;
+      throw error;
+    }
 
     if (reply.usage) {
       stats.promptTokens += reply.usage.prompt;

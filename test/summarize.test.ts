@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { Chat, ChatMessage } from "../src/llm";
+import { LlmRequestError } from "../src/llm";
 import type { SectionNode } from "../src/outline";
 import type { PageText } from "../src/section";
 import { splitByBudget } from "../src/section";
@@ -46,10 +47,7 @@ describe("splitByBudget", () => {
   test("groups pages until the budget is reached", () => {
     const segments = splitByBudget(pages(3), 250);
 
-    expect(segments.map((segment) => segment.map((page) => page.pageNum))).toEqual([
-      [1, 2],
-      [3],
-    ]);
+    expect(segments.map((segment) => segment.map((page) => page.pageNum))).toEqual([[1, 2], [3]]);
   });
 
   test("keeps an oversized page as its own segment", () => {
@@ -139,6 +137,37 @@ describe("summarizeSection", () => {
     await expect(
       summarizeSection({ bookTitle: "book.pdf", section: section(), pages: pages(1) }, chat),
     ).rejects.toThrow("boom");
+  });
+
+  test("does not retry a non-retryable LLM error", async () => {
+    let attempts = 0;
+    const chat: Chat = async () => {
+      attempts++;
+      throw new LlmRequestError(401, "unauthorized");
+    };
+
+    await expect(
+      summarizeSection({ bookTitle: "book.pdf", section: section(), pages: pages(1) }, chat),
+    ).rejects.toThrow("unauthorized");
+
+    expect(attempts).toBe(1);
+  });
+
+  test("retries a retryable LLM error", async () => {
+    let attempts = 0;
+    const chat: Chat = async () => {
+      attempts++;
+      if (attempts === 1) throw new LlmRequestError(503, "unavailable");
+      return { content: validResponse };
+    };
+
+    const result = await summarizeSection(
+      { bookTitle: "book.pdf", section: section(), pages: pages(1) },
+      chat,
+    );
+
+    expect(attempts).toBe(2);
+    expect(result).toEqual(expectedSummary);
   });
 
   test("parses JSON wrapped in a code fence", async () => {

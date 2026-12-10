@@ -4,18 +4,24 @@ export interface LlmConfig {
   model: string;
 }
 
-const REQUIRED = ["LLM_BASE_URL", "LLM_API_KEY", "LLM_MODEL"] as const;
-
 export function loadConfig(env: Record<string, string | undefined> = process.env): LlmConfig {
-  const missing = REQUIRED.filter((name) => !env[name]?.trim());
+  const baseUrl = env.LLM_BASE_URL?.trim();
+  const apiKey = env.LLM_API_KEY?.trim();
+  const model = env.LLM_MODEL?.trim();
 
-  if (missing.length > 0) {
+  if (!baseUrl || !apiKey || !model) {
+    const missing = [
+      !baseUrl && "LLM_BASE_URL",
+      !apiKey && "LLM_API_KEY",
+      !model && "LLM_MODEL",
+    ].filter(Boolean);
+
     throw new Error(`Missing environment variables: ${missing.join(", ")}`);
   }
 
   return {
-    baseUrl: env.LLM_BASE_URL!.trim().replace(/\/+$/, ""),
-    apiKey: env.LLM_API_KEY!.trim(),
-    model: env.LLM_MODEL!.trim(),
+    baseUrl: baseUrl.replace(/\/+$/, ""),
+    apiKey,
+    model,
   };
 }

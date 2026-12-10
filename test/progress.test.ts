@@ -1,6 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { formatRunReport, formatSectionLine } from "../src/progress";
+import { formatRunHeader, formatRunReport, formatSectionLine } from "../src/progress";
 import { createRunStats } from "../src/stats";
+
+describe("formatRunHeader", () => {
+  test("shows the configuration and the real cache count", () => {
+    expect(
+      formatRunHeader({
+        source: "book.pdf",
+        model: "cheap",
+        workers: 2,
+        maxChars: 1000,
+        outDir: "out/book",
+        cacheDir: ".cache",
+        sections: 12,
+        cached: 3,
+      }),
+    ).toBe(
+      [
+        "summarizing book.pdf",
+        "  model: cheap · workers: 2 · max chars: 1000",
+        "  sections: 12 · cached: 3",
+        "  out: out/book · cache: .cache",
+      ].join("\n"),
+    );
+  });
+});
 
 describe("formatSectionLine", () => {
   test("shows progress, path, calls, and tokens", () => {
@@ -103,9 +127,7 @@ describe("formatRunReport", () => {
     stats.calls = 2;
     stats.unknownUsageCalls = 2;
 
-    const report = formatRunReport(stats, [
-      { path: ["Chapter One", "Section B"], error: "boom" },
-    ]);
+    const report = formatRunReport(stats, [{ path: ["Chapter One", "Section B"], error: "boom" }]);
 
     expect(report).toContain("tokens: n/a (2 calls without usage)");
     expect(report).toContain("failed sections:");

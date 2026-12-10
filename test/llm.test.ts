@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createChat } from "../src/llm";
+import { createChat, LlmRequestError } from "../src/llm";
 
 const config = { baseUrl: "http://api.test/v1", apiKey: "secret", model: "cheap" };
 
@@ -42,10 +42,32 @@ describe("createChat", () => {
   });
 
   test("throws with the status on a failed request", async () => {
-    const fakeFetch = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    const fakeFetch = (async () =>
+      new Response("nope", { status: 500 })) as unknown as typeof fetch;
     const chat = createChat(config, fakeFetch);
 
     await expect(chat([{ role: "user", content: "hi" }])).rejects.toThrow(/500/);
+  });
+
+  test("classifies which failures are worth retrying", async () => {
+    const cases: Array<[number, boolean]> = [
+      [400, false],
+      [401, false],
+      [429, true],
+      [500, true],
+      [503, true],
+    ];
+
+    for (const [status, retryable] of cases) {
+      const fakeFetch = (async () => new Response("nope", { status })) as unknown as typeof fetch;
+      const chat = createChat(config, fakeFetch);
+
+      const error = await chat([{ role: "user", content: "hi" }]).catch((caught) => caught);
+
+      expect(error).toBeInstanceOf(LlmRequestError);
+      expect((error as LlmRequestError).status).toBe(status);
+      expect((error as LlmRequestError).retryable).toBe(retryable);
+    }
   });
 
   test("throws when the response has no content", async () => {

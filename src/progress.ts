@@ -17,6 +17,26 @@ export interface RunFailure {
   error: string;
 }
 
+export interface RunInfo {
+  source: string;
+  model: string;
+  workers: number;
+  maxChars: number;
+  outDir: string;
+  cacheDir: string;
+  sections: number;
+  cached: number;
+}
+
+export function formatRunHeader(info: RunInfo): string {
+  return [
+    `summarizing ${info.source}`,
+    `  model: ${info.model} · workers: ${info.workers} · max chars: ${info.maxChars}`,
+    `  sections: ${info.sections} · cached: ${info.cached}`,
+    `  out: ${info.outDir} · cache: ${info.cacheDir}`,
+  ].join("\n");
+}
+
 export type Style = (text: string) => string;
 
 export interface StatusStyles {
@@ -33,12 +53,10 @@ const plainStyles: StatusStyles = {
   failed: (text) => text,
 };
 
-export function formatSectionLine(
-  event: SectionEvent,
-  styles: StatusStyles = plainStyles,
-): string {
+export function formatSectionLine(event: SectionEvent, styles: StatusStyles = plainStyles): string {
   const where = event.path.join(" › ");
-  const prefix = event.status === "skipped" || event.index === 0 ? "" : `[${event.index}/${event.total}] `;
+  const prefix =
+    event.status === "skipped" || event.index === 0 ? "" : `[${event.index}/${event.total}] `;
 
   let detail: string;
 
