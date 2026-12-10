@@ -1,21 +1,42 @@
 {
-  "name": "note-summarizer",
+  "name": "@codingdestro/sumo",
   "version": "0.1.0",
-  "private": true,
+  "description": "Turn a PDF into chapter-by-chapter Markdown notes with an OpenAI-compatible model.",
+  "license": "MIT",
   "type": "module",
+  "main": "dist/main.js",
+  "bin": {
+    "sumo": "dist/main.js"
+  },
+  "files": [
+    "dist"
+  ],
+  "keywords": [
+    "pdf",
+    "summarizer",
+    "cli",
+    "markdown",
+    "llm"
+  ],
   "scripts": {
     "start": "bun run src/cli.ts",
+    "build": "tsup",
+    "prepublishOnly": "bun run build",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@llamaindex/liteparse": "^2.23.3",
-    "commander": "^15.1.0",
-    "ora": "^10.0.0",
-    "picocolors": "^1.1.1"
+    "@llamaindex/liteparse": "^2.23.3"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "commander": "^15.1.0",
+    "ora": "^10.0.0",
+    "picocolors": "^1.1.1",
+    "tsup": "^9.0.0",
     "typescript": "^7.0.2"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
