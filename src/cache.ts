@@ -66,10 +66,10 @@ function isNotFound(error: unknown): boolean {
 	);
 }
 
-export async function readCachedSummary(
+export async function readCachedJson(
 	dir: string,
 	key: string,
-): Promise<SectionSummary | null> {
+): Promise<unknown | null> {
 	const file = join(dir, `${key}.json`);
 	let raw: string;
 
@@ -85,10 +85,30 @@ export async function readCachedSummary(
 	}
 
 	try {
-		return parseCachedSummary(JSON.parse(raw));
+		return JSON.parse(raw);
 	} catch {
 		return null;
 	}
+}
+
+export async function writeCachedJson(
+	dir: string,
+	key: string,
+	value: unknown,
+): Promise<void> {
+	await mkdir(dir, { recursive: true });
+	await writeFile(
+		join(dir, `${key}.json`),
+		JSON.stringify(value, null, 2),
+		"utf8",
+	);
+}
+
+export async function readCachedSummary(
+	dir: string,
+	key: string,
+): Promise<SectionSummary | null> {
+	return parseCachedSummary(await readCachedJson(dir, key));
 }
 
 export async function writeCachedSummary(
@@ -96,12 +116,7 @@ export async function writeCachedSummary(
 	key: string,
 	summary: SectionSummary,
 ): Promise<void> {
-	await mkdir(dir, { recursive: true });
-	await writeFile(
-		join(dir, `${key}.json`),
-		JSON.stringify(summary, null, 2),
-		"utf8",
-	);
+	await writeCachedJson(dir, key, summary);
 }
 
 export interface CachedSectionSummary {

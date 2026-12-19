@@ -14,6 +14,7 @@ describe("parseArgs", () => {
 				"2",
 				"--max-chars",
 				"1000",
+				"--enrich",
 			]),
 		).toEqual({
 			pdfPath: "book.pdf",
@@ -21,6 +22,7 @@ describe("parseArgs", () => {
 			cacheDir: "cache",
 			workers: 2,
 			maxChars: 1000,
+			enrich: true,
 		});
 	});
 
@@ -31,13 +33,20 @@ describe("parseArgs", () => {
 			cacheDir: ".cache",
 			workers: 4,
 			maxChars: 24_000,
+			enrich: false,
 		});
 	});
 
 	test("help lists every option", () => {
 		const help = createProgram().helpInformation();
 
-		for (const flag of ["--out", "--cache-dir", "--workers", "--max-chars"]) {
+		for (const flag of [
+			"--out",
+			"--cache-dir",
+			"--workers",
+			"--max-chars",
+			"--enrich",
+		]) {
 			expect(help).toContain(flag);
 		}
 	});

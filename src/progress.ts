@@ -1,6 +1,11 @@
 import type { RunStats } from "./stats";
 
-export type SectionStatus = "summarized" | "cached" | "skipped" | "failed";
+export type SectionStatus =
+	| "summarized"
+	| "cached"
+	| "skipped"
+	| "failed"
+	| "enriched";
 
 export interface SectionEvent {
 	index: number;
@@ -26,15 +31,20 @@ export interface RunInfo {
 	cacheDir: string;
 	sections: number;
 	cached: number;
+	studyAids?: boolean;
 }
 
 export function formatRunHeader(info: RunInfo): string {
-	return [
+	const lines = [
 		`summarizing ${info.source}`,
 		`  model: ${info.model} · workers: ${info.workers} · max chars: ${info.maxChars}`,
 		`  sections: ${info.sections} · cached: ${info.cached}`,
 		`  out: ${info.outDir} · cache: ${info.cacheDir}`,
-	].join("\n");
+	];
+
+	if (info.studyAids) lines.push("  study aids: on");
+
+	return lines.join("\n");
 }
 
 export type Style = (text: string) => string;
@@ -44,6 +54,7 @@ export interface StatusStyles {
 	cached: Style;
 	skipped: Style;
 	failed: Style;
+	enriched?: Style;
 }
 
 const plainStyles: StatusStyles = {
@@ -59,7 +70,9 @@ export function formatSectionLine(
 ): string {
 	const where = event.path.join(" › ");
 	const prefix =
-		event.status === "skipped" || event.index === 0
+		event.status === "skipped" ||
+		event.status === "enriched" ||
+		event.index === 0
 			? ""
 			: `[${event.index}/${event.total}] `;
 
@@ -71,6 +84,17 @@ export function formatSectionLine(
 		detail = styles.skipped("skipped");
 	} else if (event.status === "failed") {
 		detail = styles.failed(`failed: ${event.error ?? "unknown error"}`);
+	} else if (event.status === "enriched") {
+		const style = styles.enriched ?? plainStyles.summarized;
+
+		if (event.calls === 0) {
+			detail = `${style("study aids")}, cached`;
+		} else {
+			const callLabel = event.calls === 1 ? "1 call" : `${event.calls} calls`;
+			const tokenLabel =
+				event.tokens === null ? "n/a tokens" : `${event.tokens} tokens`;
+			detail = `${style("study aids")}, ${callLabel}, ${tokenLabel}`;
+		}
 	} else {
 		const callLabel = event.calls === 1 ? "1 call" : `${event.calls} calls`;
 		const tokenLabel =
@@ -84,6 +108,7 @@ export function formatSectionLine(
 export function formatRunReport(
 	stats: RunStats,
 	failures: RunFailure[],
+	warnings: RunFailure[] = [],
 ): string {
 	const { sections } = stats;
 	const total =
@@ -104,6 +129,13 @@ export function formatRunReport(
 		lines.push("failed sections:");
 		for (const failure of failures) {
 			lines.push(`  - ${failure.path.join(" › ")} — ${failure.error}`);
+		}
+	}
+
+	if (warnings.length > 0) {
+		lines.push("study aid warnings:");
+		for (const warning of warnings) {
+			lines.push(`  - ${warning.path.join(" › ")} — ${warning.error}`);
 		}
 	}
 

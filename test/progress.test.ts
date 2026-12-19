@@ -28,6 +28,22 @@ describe("formatRunHeader", () => {
 			].join("\n"),
 		);
 	});
+
+	test("announces study aids when enabled", () => {
+		const header = formatRunHeader({
+			source: "book.pdf",
+			model: "cheap",
+			workers: 2,
+			maxChars: 1000,
+			outDir: "out/book",
+			cacheDir: ".cache",
+			sections: 12,
+			cached: 3,
+			studyAids: true,
+		});
+
+		expect(header).toContain("study aids: on");
+	});
 });
 
 describe("formatSectionLine", () => {
@@ -105,6 +121,30 @@ describe("formatSectionLine", () => {
 			),
 		).toBe("[2/3] Chapter One — <cyan>cached</cyan>");
 	});
+
+	test("shows study aid work without a section counter", () => {
+		expect(
+			formatSectionLine({
+				index: 0,
+				total: 0,
+				path: ["Chapter One"],
+				status: "enriched",
+				calls: 3,
+				tokens: 900,
+			}),
+		).toBe("Chapter One — study aids, 3 calls, 900 tokens");
+
+		expect(
+			formatSectionLine({
+				index: 0,
+				total: 0,
+				path: ["Chapter One"],
+				status: "enriched",
+				calls: 0,
+				tokens: null,
+			}),
+		).toBe("Chapter One — study aids, cached");
+	});
 });
 
 describe("formatRunReport", () => {
@@ -138,5 +178,25 @@ describe("formatRunReport", () => {
 		expect(report).toContain("tokens: n/a (2 calls without usage)");
 		expect(report).toContain("failed sections:");
 		expect(report).toContain("  - Chapter One › Section B — boom");
+	});
+
+	test("lists study aid warnings separately from failures", () => {
+		const stats = createRunStats();
+		const report = formatRunReport(
+			stats,
+			[],
+			[
+				{
+					path: ["Chapter One", "study aids", "code"],
+					error: 'Agent "code" returned invalid output',
+				},
+			],
+		);
+
+		expect(report).toContain("study aid warnings:");
+		expect(report).toContain(
+			'  - Chapter One › study aids › code — Agent "code" returned invalid output',
+		);
+		expect(report).not.toContain("failed sections:");
 	});
 });

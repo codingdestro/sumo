@@ -1,8 +1,10 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isAbortError } from "./abort";
+import { defaultAgents } from "./agents";
 import { hasCachedSummary, hashBytes, summarizeSectionCached } from "./cache";
 import { renderContents } from "./contents";
+import { type ChapterAids, chapterPages, studyAids } from "./enrich";
 import type { Chat } from "./llm";
 import { buildSectionTree, type SectionNode } from "./outline";
 import { parsePdf } from "./pdf";
@@ -27,6 +29,7 @@ export interface PipelineOptions {
 	chat: Chat;
 	maxChars?: number;
 	workers?: number;
+	enrich?: boolean;
 	signal?: AbortSignal;
 	onStart?: (info: RunInfo) => void;
 	onProgress?: (event: SectionEvent) => void;
@@ -37,6 +40,7 @@ export interface PipelineResult {
 	sections: number;
 	stats: RunStats;
 	failures: RunFailure[];
+	warnings: RunFailure[];
 	aborted: boolean;
 }
 
@@ -108,6 +112,7 @@ export async function summarizePdf(
 		cacheDir: options.cacheDir,
 		sections: total,
 		cached: cachePeek.filter(Boolean).length,
+		...(options.enrich ? { studyAids: true } : {}),
 	});
 
 	for (const node of tree.filter((entry) => isSkippedTitle(entry.title))) {
@@ -191,9 +196,78 @@ export async function summarizePdf(
 
 	const sections =
 		stats.sections.summarized + stats.sections.cached + stats.sections.failed;
+	const warnings: RunFailure[] = [];
+	const aids = new Map<SectionNode, ChapterAids>();
 
 	if (options.signal?.aborted) {
-		return { files: [], sections, stats, failures, aborted: true };
+		return { files: [], sections, stats, failures, warnings, aborted: true };
+	}
+
+	if (options.enrich && structures.length > 0) {
+		const maxChars = options.maxChars ?? DEFAULT_MAX_CHARS;
+
+		const aidOutcomes = await mapWithConcurrency(
+			structures,
+			options.workers ?? 4,
+			async (structure) => {
+				if (options.signal?.aborted) return { aborted: true };
+
+				const tracked = trackUsage(options.chat, stats);
+
+				try {
+					const result = await studyAids({
+						bookTitle: options.source,
+						chapterTitle: structure.node.title,
+						path: [structure.node.title],
+						pages: chapterPages(doc, structure.node),
+						chat: tracked.chat,
+						model: options.model,
+						cacheDir,
+						maxChars,
+						agents: defaultAgents,
+					});
+
+					aids.set(structure.node, result.aids);
+
+					for (const error of result.aids.errors) {
+						warnings.push({
+							path: [structure.node.title, "study aids", error.agent],
+							error: error.message,
+						});
+					}
+
+					options.onProgress?.({
+						index: 0,
+						total: 0,
+						path: [structure.node.title],
+						status: "enriched",
+						calls: tracked.usage.calls,
+						tokens: tracked.usage.tokens,
+					});
+
+					return { aborted: false };
+				} catch (error) {
+					if (options.signal?.aborted || isAbortError(error)) {
+						return { aborted: true };
+					}
+
+					warnings.push({
+						path: [structure.node.title, "study aids"],
+						error: error instanceof Error ? error.message : String(error),
+					});
+
+					return { aborted: false };
+				}
+			},
+			options.signal,
+		);
+
+		if (
+			options.signal?.aborted ||
+			aidOutcomes.some((outcome) => outcome?.aborted)
+		) {
+			return { files: [], sections, stats, failures, warnings, aborted: true };
+		}
 	}
 
 	await mkdir(options.outDir, { recursive: true });
@@ -216,10 +290,14 @@ export async function summarizePdf(
 		);
 		await writeFile(
 			file,
-			renderChapter(materialize(structure), {
-				source: options.source,
-				model: options.model,
-			}),
+			renderChapter(
+				materialize(structure),
+				{
+					source: options.source,
+					model: options.model,
+				},
+				aids.get(structure.node),
+			),
 			"utf8",
 		);
 		files.push(file);
@@ -230,6 +308,7 @@ export async function summarizePdf(
 		sections,
 		stats,
 		failures,
+		warnings,
 		aborted: false,
 	};
 }

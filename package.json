@@ -30,7 +30,11 @@
 		"check:fix": "biome check --write ."
 	},
 	"dependencies": {
-		"@llamaindex/liteparse": "^2.23.3"
+		"@langchain/core": "^1.5.6",
+		"@langchain/langgraph": "^1.8.1",
+		"@langchain/openai": "^1.9.0",
+		"@llamaindex/liteparse": "^2.23.3",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.6.10",

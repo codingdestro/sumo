@@ -8,6 +8,7 @@ export interface CliOptions {
 	cacheDir: string;
 	workers: number;
 	maxChars: number;
+	enrich: boolean;
 }
 
 function positiveInteger(value: string): number {
@@ -40,6 +41,10 @@ export function createProgram(): Command {
 			positiveInteger,
 			24_000,
 		)
+		.option(
+			"--enrich",
+			"also write study aids (recap, diagram, code examples) per chapter",
+		)
 		.exitOverride();
 }
 
@@ -53,6 +58,7 @@ export function parseArgs(argv: string[]): CliOptions {
 		cacheDir: string;
 		workers: number;
 		maxChars: number;
+		enrich?: boolean;
 	}>();
 
 	const book = basename(pdfPath, extname(pdfPath));
@@ -63,5 +69,6 @@ export function parseArgs(argv: string[]): CliOptions {
 		cacheDir: options.cacheDir,
 		workers: options.workers,
 		maxChars: options.maxChars,
+		enrich: options.enrich ?? false,
 	};
 }
