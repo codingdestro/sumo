@@ -128,3 +128,103 @@ describe("chapterFileName", () => {
 		expect(chapterFileName(12, "  ")).toBe("12-chapter.md");
 	});
 });
+
+describe("renderChapter study aids", () => {
+	const meta = { source: "book.pdf", model: "cheap" };
+
+	const aids = {
+		artifacts: {
+			summary: {
+				overview: "A plain recap.",
+				concepts: [{ term: "Cache", definition: "Stored work." }],
+				takeaways: ["Reuse work."],
+			},
+			diagram: {
+				type: "flowchart",
+				title: "Cache flow",
+				concept: "Caching",
+				code: "flowchart TD\n  A --> B",
+				explanation: "A goes to B.",
+			},
+			code: {
+				examples: [
+					{
+						title: "Memo",
+						language: "ts",
+						code: "const memo = new Map();",
+						explanation: "Look values up first.",
+						expectedOutput: "cached",
+					},
+				],
+			},
+		},
+		errors: [],
+	};
+
+	test("appends a recap, diagram, and code examples", () => {
+		const base = renderChapter(chapter, meta);
+		const output = renderChapter(chapter, meta, aids);
+
+		expect(output.startsWith(base)).toBe(true);
+		expect(output).toContain("## Study aids");
+		expect(output).toContain("### Recap");
+		expect(output).toContain("A plain recap.");
+		expect(output).toContain("**Cache** — Stored work.");
+		expect(output).toContain("**Takeaways**");
+		expect(output).toContain("- Reuse work.");
+		expect(output).toContain("### Diagram: Cache flow");
+		expect(output).toContain("Caching");
+		expect(output).toContain("```mermaid\nflowchart TD\n  A --> B\n```");
+		expect(output).toContain("A goes to B.");
+		expect(output).toContain("### Code examples");
+		expect(output).toContain("#### Memo");
+		expect(output).toContain("```ts\nconst memo = new Map();\n```");
+		expect(output).toContain("Look values up first.");
+		expect(output).toContain("**Expected output**");
+		expect(output).toContain("```text\ncached\n```");
+	});
+
+	test("leaves the chapter untouched when no artifact parses", () => {
+		const base = renderChapter(chapter, meta);
+		const output = renderChapter(chapter, meta, {
+			artifacts: { diagram: { type: "flowchart" } },
+			errors: [],
+		});
+
+		expect(output).toBe(base);
+	});
+
+	test("omits the code section when the agent found no examples", () => {
+		const output = renderChapter(chapter, meta, {
+			artifacts: {
+				...aids.artifacts,
+				code: { examples: [] },
+			},
+			errors: [],
+		});
+
+		expect(output).toContain("### Recap");
+		expect(output).not.toContain("### Code examples");
+	});
+
+	test("skips an optional expected output when absent", () => {
+		const output = renderChapter(chapter, meta, {
+			artifacts: {
+				code: {
+					examples: [
+						{
+							title: "Memo",
+							language: "ts",
+							code: "const memo = new Map();",
+							explanation: "Look values up first.",
+						},
+					],
+				},
+			},
+			errors: [],
+		});
+
+		expect(output).toContain("### Code examples");
+		expect(output).not.toContain("**Expected output**");
+	});
+});

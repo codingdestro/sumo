@@ -18,6 +18,7 @@ const styles: StatusStyles = {
 	cached: pc.cyan,
 	skipped: pc.dim,
 	failed: pc.red,
+	enriched: pc.magenta,
 };
 
 const log = (line: string) => process.stderr.write(`${line}\n`);
@@ -64,12 +65,20 @@ try {
 		chat: createChat(config, fetch, controller.signal),
 		workers: options.workers,
 		maxChars: options.maxChars,
+		enrich: options.enrich,
 		signal: controller.signal,
 		onStart: (info) => {
 			log(formatRunHeader(info));
 			spinner.start("summarizing…");
 		},
 		onProgress: (event) => {
+			if (event.status === "enriched") {
+				spinner.clear();
+				log(formatSectionLine(event, styles));
+				spinner.update("enriching study aids…");
+				return;
+			}
+
 			if (event.total > 0) total = event.total;
 			if (event.status !== "skipped") finished++;
 
@@ -80,7 +89,7 @@ try {
 	});
 
 	spinner.stop();
-	log(formatRunReport(result.stats, result.failures));
+	log(formatRunReport(result.stats, result.failures, result.warnings));
 
 	if (result.aborted) {
 		log(`aborted after ${result.sections} sections; completed work is cached`);

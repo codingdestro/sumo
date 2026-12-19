@@ -377,3 +377,191 @@ describe("summarizePdf", () => {
 		expect(rerun.files).toHaveLength(2);
 	});
 });
+
+const recap = JSON.stringify({
+	overview: "A plain recap.",
+	concepts: [{ term: "Basics", definition: "First ideas." }],
+	takeaways: ["Remember the basics."],
+});
+
+const diagram = JSON.stringify({
+	type: "flowchart",
+	title: "Basics flow",
+	concept: "Basics",
+	code: "flowchart TD\n  A --> B",
+	explanation: "A goes to B.",
+});
+
+const examples = JSON.stringify({
+	examples: [
+		{
+			title: "Alpha",
+			language: "ts",
+			code: "const alpha = 1;",
+			explanation: "Set alpha.",
+			expectedOutput: "1",
+		},
+	],
+});
+
+function routedChat(overrides: {
+	onCode?: () => never;
+	onDiagram?: () => never;
+	calls?: { count: number };
+}): Chat {
+	return async (messages) => {
+		if (overrides.calls) overrides.calls.count++;
+
+		const system = messages[0]?.content ?? "";
+
+		if (system.startsWith("You write study notes"))
+			return { content: response };
+		if (system.includes("Mermaid")) {
+			if (overrides.onDiagram) overrides.onDiagram();
+			return { content: diagram };
+		}
+		if (system.includes("code examples")) {
+			if (overrides.onCode) overrides.onCode();
+			return { content: examples };
+		}
+		if (system.includes("Simple English")) return { content: recap };
+
+		return { content: response };
+	};
+}
+
+describe("summarizePdf study aids", () => {
+	test("appends study aids and counts their calls", async () => {
+		const { outDir, cacheDir } = await dirs();
+		const calls = { count: 0 };
+		const events: SectionEvent[] = [];
+
+		const result = await summarizePdf({
+			bytes: book,
+			source: "book.pdf",
+			outDir,
+			cacheDir,
+			model: "cheap",
+			chat: routedChat({ calls }),
+			workers: 1,
+			enrich: true,
+			onProgress: (event) => events.push(event),
+		});
+
+		expect(result.failures).toEqual([]);
+		expect(result.warnings).toEqual([]);
+		expect(calls.count).toBe(6);
+		expect(result.stats.calls).toBe(6);
+
+		const chapter = await readFile(join(outDir, "01-chapter-one.md"), "utf8");
+		expect(chapter).toContain("## Study aids");
+		expect(chapter).toContain("### Recap");
+		expect(chapter).toContain("A plain recap.");
+		expect(chapter).toContain("```mermaid\nflowchart TD\n  A --> B\n```");
+		expect(chapter).toContain("### Code examples");
+		expect(chapter).toContain("```ts\nconst alpha = 1;\n```");
+
+		expect(events.find((event) => event.status === "enriched")).toMatchObject({
+			path: ["Chapter One"],
+			calls: 3,
+			tokens: null,
+		});
+	});
+
+	test("reuses cached study aids on the next run", async () => {
+		const { outDir, cacheDir } = await dirs();
+		const calls = { count: 0 };
+		const options = {
+			bytes: book,
+			source: "book.pdf",
+			outDir,
+			cacheDir,
+			model: "cheap",
+			chat: routedChat({ calls }),
+			workers: 1,
+			enrich: true,
+		};
+
+		await summarizePdf(options);
+		const second = await summarizePdf(options);
+
+		expect(calls.count).toBe(6);
+		expect(second.stats.calls).toBe(0);
+		expect(second.stats.sections.cached).toBe(3);
+	});
+
+	test("regenerates study aids when the character budget changes", async () => {
+		const { outDir, cacheDir } = await dirs();
+		const calls = { count: 0 };
+		const base = {
+			bytes: book,
+			source: "book.pdf",
+			outDir,
+			cacheDir,
+			model: "cheap",
+			chat: routedChat({ calls }),
+			workers: 1,
+			enrich: true,
+		};
+
+		await summarizePdf(base);
+		await summarizePdf({ ...base, maxChars: 500 });
+
+		expect(calls.count).toBe(9);
+	});
+
+	test("warns about a failing agent without failing the run", async () => {
+		const { outDir, cacheDir } = await dirs();
+		const result = await summarizePdf({
+			bytes: book,
+			source: "book.pdf",
+			outDir,
+			cacheDir,
+			model: "cheap",
+			chat: routedChat({
+				onCode: () => {
+					throw new Error("code broke");
+				},
+			}),
+			workers: 1,
+			enrich: true,
+		});
+
+		expect(result.failures).toEqual([]);
+		expect(result.warnings).toEqual([
+			{ path: ["Chapter One", "study aids", "code"], error: "code broke" },
+		]);
+
+		const chapter = await readFile(join(outDir, "01-chapter-one.md"), "utf8");
+		expect(chapter).toContain("### Recap");
+		expect(chapter).toContain("### Diagram: Basics flow");
+		expect(chapter).not.toContain("### Code examples");
+	});
+
+	test("aborts during enrichment without writing files", async () => {
+		const { outDir, cacheDir } = await dirs();
+		const controller = new AbortController();
+		const aborted = new Error("aborted");
+		aborted.name = "AbortError";
+
+		const result = await summarizePdf({
+			bytes: book,
+			source: "book.pdf",
+			outDir,
+			cacheDir,
+			model: "cheap",
+			chat: routedChat({
+				onDiagram: () => {
+					controller.abort();
+					throw aborted;
+				},
+			}),
+			workers: 1,
+			enrich: true,
+			signal: controller.signal,
+		});
+
+		expect(result.aborted).toBe(true);
+		expect(result.files).toEqual([]);
+	});
+});
