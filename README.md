@@ -11,6 +11,7 @@ Give it a book or paper. It finds the chapters, sends each part to an AI model, 
 - Skips front matter, table of contents, index, and references.
 - No bookmarks? It falls back to one section per page.
 - Notes include a short summary, key points, and key takeaways.
+- Optional study aids per chapter with `--enrich`: a plain-English recap, a Mermaid diagram, and code examples.
 - Saves each finished section, so a second run does not pay for it again.
 - Summarizes several sections at the same time.
 - Shows progress, LLM calls, and tokens used.
@@ -90,11 +91,12 @@ Options:
 | `--cache-dir <dir>` | `.cache`     | Where finished sections are saved               |
 | `--workers <n>`     | `4`          | How many sections to summarize at once          |
 | `--max-chars <n>`   | `24000`      | Text sent per request before a section is split |
+| `--enrich`          | off          | Also write study aids per chapter               |
 
 Example:
 
 ```bash
-sumo Bonus_Pdf.pdf --out notes --workers 2
+sumo Bonus_Pdf.pdf --out notes --workers 2 --enrich
 ```
 
 Output:
@@ -108,6 +110,8 @@ out/Bonus_Pdf/
 ```
 
 Each chapter file starts with its name, a short description, key details, and page range. Below that are the section notes.
+
+With `--enrich`, each chapter file ends with a `## Study aids` appendix. It holds a recap with concepts and takeaways, one Mermaid diagram linked to its source concept, and code examples when the chapter has code worth showing. Study aids are cached too, so a repeat run with the same options makes no model calls. A failed study aid is reported as a warning and does not fail the run.
 
 ## Run it again
 

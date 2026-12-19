@@ -107,3 +107,72 @@ Before summarizing, print a header with the settings actually used for this run:
 
 The header is printed after the PDF is parsed and the section list is built, so the numbers are real. It goes to stderr before any progress line, and the spinner starts after it.
 **Accept:** a first run reports 0 cached; a rerun reports every section cached; the header shows the CLI-supplied `--workers`, `--out`, and `--max-chars` values; a unit test asserts the reported cache count matches the cache state.
+
+## Phase 3 — Agent runtime (issues #1–#9)
+
+Issue #1 is the spec; #2–#9 are its tickets. This phase adds a multi-agent enrichment layer beside the summarizer. The summarizer and its output contract do not change, and nothing here rewrites `src/summarize.ts`.
+
+Data shapes settled before code:
+
+- `ChapterContext` — `{ bookTitle, chapterTitle, pages, text, concepts }`, built once per chapter.
+- `ChapterInput` — the validated slice an agent receives: `{ bookTitle, chapterTitle, text, concepts, truncated }`.
+- `Summary` — `{ overview, concepts: [{ term, definition }], takeaways }`.
+- `Diagram` — `{ type, title, concept, code, explanation }`, `code` is Mermaid source without a fence.
+- `CodeOutput` — `{ examples: [{ title, language, code, explanation, expectedOutput? }] }`.
+- `AgentDefinition<T>` — `{ name, output: ZodType<T>, buildMessages }`; `runAgent` executes one, a LangGraph state graph executes all with `artifacts` and `errors` reducers.
+
+Delivery order: T14, T15, T16, then T17–T19 (independent agent files), T20, T21.
+
+Done when `bun test`, `bun run typecheck`, `bun run check`, and `bun run build` pass. T22 wires the graph into the CLI behind `--enrich`.
+
+### T14 ✅ — Zod contracts (#3)
+
+Install `zod`. `src/schemas/` holds the shared input schema and one output schema per agent, with types inferred by `z.infer`. Exports come from `src/schemas/index.ts`.
+**Accept:** invalid input and invalid output are rejected with the offending path; diagram and code outputs carry their structural validators; inferred types match the parsed values.
+
+### T15 ✅ — Chapter context management (#8)
+
+`src/runtime/context.ts` builds a `ChapterContext` from page markdown once: joined text, extracted concepts, and no repeated joining per agent. `contextForAgent` applies a character budget on a page boundary, marks `truncated`, and keeps concepts.
+**Accept:** text is joined once; concepts come from headings and bold terms, deduped and capped; an oversized chapter yields text within budget plus an explicit truncation marker; concepts survive truncation.
+
+### T16 ✅ — Reusable agent runtime (#4)
+
+`src/agents/agent.ts` defines `AgentDefinition`, `defineAgent`, `AgentOutputError`. `src/runtime/execute.ts` validates input, calls the chat, extracts JSON, parses with the agent's schema, retries once with the validation problems, and returns the typed output. Non-retryable LLM errors and aborts are not retried.
+**Accept:** a valid reply returns the typed output; invalid JSON or a failed schema retries once with feedback, then throws `AgentOutputError`; a 401 throws after one call; an unknown agent name is reported.
+
+### T17 ✅ — Summary agent (#5)
+
+`src/agents/summary.agent.ts` asks for a plain-English overview, concept definitions, and takeaways, and returns the `Summary` schema.
+**Accept:** the prompt carries the chapter text and concepts and asks for simple English; the parsed output matches `Summary`; malformed output surfaces as a retry, not a crash.
+
+### T18 ✅ — Mermaid diagram agent (#6)
+
+`src/agents/diagram.agent.ts` picks a diagram type, returns Mermaid source, the source concept, and an explanation. `validateMermaid` checks the declared header and the relationship syntax each type needs; the schema strips an optional fence. Invalid output is retried with the problems.
+**Accept:** each supported type accepted by its header; a mismatched header or an edgeless flowchart is rejected; a fence is stripped; retry carries the problem text.
+
+### T19 ✅ — Code example agent (#7)
+
+`src/agents/code.agent.ts` returns one or more examples with a language identifier, code, explanation, and optional expected output. `CodeExampleSchema` rejects a non-identifier language or blank code; no language parser ships, so syntax validation is language-identifier and structure only.
+**Accept:** examples parse and keep `expectedOutput` when present; a bad language identifier or blank code is rejected with the field path; the prompt asks for relevant, explained examples.
+
+### T20 ✅ — LangChain model adapter and LangGraph orchestration (#2)
+
+`src/runtime/config.ts` builds a `ChatOpenAI` from the existing `LlmConfig` (base URL, key, model) and adapts it to the repo's `Chat` type, mapping `usage_metadata` to `TokenUsage`. `src/runtime/graph.ts` compiles a `StateGraph` with one node per registered agent over `ChapterState`; artifacts merge, failures land in `errors`, and one failing agent does not stop the others.
+**Accept:** a fake LangChain model invoked through the adapter returns content; the graph compiles, runs all built-in agents from one chapter context, merges their artifacts, isolates a failing agent into `errors`, and accepts a new agent without runtime changes.
+
+### T21 ✅ — Module structure (#9)
+
+`schemas/`, `agents/`, and `runtime/` each export through an index; agents never import runtime orchestration, and runtime never contains prompt text.
+**Accept:** the barrel files export the public names; a structure test asserts the boundary.
+
+### T22 ✅ — CLI study aids (#1 expected outcome)
+
+`--enrich` runs the agent graph once per chapter after its sections are summarized, then appends a `## Study aids` appendix to the chapter file. The flag is off by default, so a default run stays byte-identical.
+
+Data: `ChapterAids = { artifacts, errors }`. Artifacts are validated again at render time, so a stale cache cannot break a chapter file. Code examples may be empty, because many chapters have no code to show.
+
+Cache: keyed by chapter path, chapter text, model, max chars, and agent names. Only runs with no agent errors are cached, so a transient failure retries next run. A repeat run makes zero model calls.
+
+Failures: an agent that still fails is a report warning, not a failed section. The chapter file still writes, and the exit code stays 0. Abort during enrichment still writes no files.
+
+**Accept:** default output unchanged; `--enrich` appends a recap, a Mermaid diagram, and code examples; a second run makes zero calls; changing max chars or the agent set regenerates; one failing agent warns without failing the run; abort during enrichment writes no files.
